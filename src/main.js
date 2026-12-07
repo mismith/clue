@@ -1211,7 +1211,7 @@ let ClueGame = React.createClass({
 		};
 	},
 	componentWillMount() {
-		this.firebase = new Firebase('https://mismith.firebaseio.com/clue');
+		this.firebase = firebase.database().ref('clue');
 
 		let defaults = this.firebase.child('defaults');
 		this.bindAsObject(defaults.child('game'), 'game');
@@ -1219,7 +1219,7 @@ let ClueGame = React.createClass({
 		this.bindAsArray(defaults.child('items'), 'items');
 
 		if (!this.props.id) {
-			this.props.id = this.firebase.child('games').push().key();
+			this.props.id = this.firebase.child('games').push().key;
 
 			// change hash
 			location.hash = this.props.id;
@@ -1227,7 +1227,13 @@ let ClueGame = React.createClass({
 		this.bindAsObject(this.firebase.child('games').child(this.props.id), 'overrides');
 	},
 	handleChange(path, key, value) {
-		this.firebase.child('games').child(this.props.id).child(path).child(key).set(value || null);
+		var self = this;
+        archiveAuth.ready.then(function () {
+            var ownerRef = self.firebase.child('owners').child(self.props.id);
+            return ownerRef.once('value').then(function(snapshot){
+                if (!snapshot.exists()) return ownerRef.set(firebase.auth().currentUser.uid);
+            });
+        }).then(function(){ return self.firebase.child('games').child(self.props.id).child(path).child(key).set(value || null); }).catch(archiveAuth.error);
 	},
 	render() {
 		let game  = merge(this.state.game, this.state.overrides.game || {}),
